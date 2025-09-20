@@ -56,36 +56,38 @@ uv add --dev pytest pytest-asyncio httpx ruff mypy
 ```
 fastapi-template/
 ├── .uv/                    # uv設定ディレクトリ
-├── app/
+├── app/                    # FastAPIアプリケーション
 │   ├── __init__.py
-│   ├── main.py            # FastAPIアプリケーション
+│   ├── main.py            # アプリケーションエントリポイント
 │   ├── api/
 │   │   ├── __init__.py
-│   │   └── routes/        # APIルート
+│   │   └── routes/        # APIエンドポイント（health, users）
 │   ├── core/
 │   │   ├── __init__.py
-│   │   ├── config.py      # 設定管理
-│   │   └── security.py    # セキュリティ設定
+│   │   ├── config.py      # 設定管理（環境検出、Lambda対応）
+│   │   └── security.py    # セキュリティユーティリティ
 │   ├── models/
 │   │   ├── __init__.py
-│   │   └── schemas.py     # Pydanticモデル
+│   │   └── schemas.py     # Pydanticモデル（API仕様）
 │   └── services/
 │       ├── __init__.py
 │       └── business.py    # ビジネスロジック
-├── tests/
+├── tests/                  # テストスイート
 │   ├── __init__.py
-│   ├── test_main.py
-│   └── test_api/
-├── deployment/
-│   ├── lambda/
-│   │   ├── Dockerfile.lambda
-│   │   └── template.yaml      # SAM テンプレート
-│   └── onpremise/
-│       └── Dockerfile
-├── pyproject.toml         # uv設定とプロジェクト依存関係
-├── ruff.toml             # ruff設定ファイル
-├── docker-compose.yml     # ローカル開発環境
+│   ├── conftest.py        # テスト設定
+│   ├── test_main.py       # アプリケーションテスト
+│   └── test_api/          # APIテスト
+├── deployment/             # デプロイメント設定
+│   ├── lambda/            # AWS Lambda（Serverless）
+│   │   ├── Dockerfile.lambda # Lambda Web Adapter対応
+│   │   └── template.yaml  # SAM テンプレート（API Gateway含む）
+│   └── onpremise/         # オンプレミサー
+│       └── Dockerfile     # 本番用マルチステージビルド
+├── pyproject.toml         # uv設定、依存関係、ツール設定
+├── ruff.toml             # フォーマット・リンター設定
+├── docker-compose.yml     # 開発環境（DB・監視含む）
 ├── .env.example          # 環境変数テンプレート
+├── .gitignore            # Git除外設定
 └── README.md
 ```
 
@@ -114,6 +116,10 @@ uv run ruff check --fix app/ tests/
 uv run mypy app/
 ```
 
+設定の詳細:
+- [`ruff.toml`](ruff.toml) - フォーマット・リンター設定
+- [`pyproject.toml`](pyproject.toml) - pytest・mypy・カバレッジ設定
+
 ### テスト実行
 
 ```bash
@@ -123,6 +129,11 @@ uv run pytest
 # カバレッジ付きテスト
 uv run pytest --cov=app --cov-report=html
 ```
+
+テストの詳細は以下を参照：
+- [`tests/test_main.py`](tests/test_main.py) - アプリケーション全体のテスト
+- [`tests/test_api/test_users.py`](tests/test_api/test_users.py) - ユーザーAPIのテスト
+- [`tests/conftest.py`](tests/conftest.py) - テスト設定とフィクスチャ
 
 ## デプロイメント
 
@@ -139,98 +150,11 @@ uv tool install aws-sam-cli
 
 #### Dockerfile.lambda の設定
 
-```dockerfile
-FROM public.ecr.aws/docker/library/python:3.12-slim
-COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:0.9.1 /lambda-adapter /opt/extensions/lambda-adapter
-
-ENV PORT=8000
-WORKDIR /var/task
-
-# 依存関係のインストール
-COPY pyproject.toml uv.lock ./
-RUN pip install uv && uv pip install --system --no-deps --requirement uv.lock
-
-# アプリケーションのコピー
-COPY app/ ./app/
-
-# FastAPIアプリケーションの起動（コード変更不要）
-CMD exec uvicorn app.main:app --host 0.0.0.0 --port $PORT
-```
+Lambda Web Adapter対応のDockerfileは [`deployment/lambda/Dockerfile.lambda`](deployment/lambda/Dockerfile.lambda) を参照してください。
 
 #### SAM テンプレート (template.yaml)
 
-```yaml
-AWSTemplateFormatVersion: "2010-09-09"
-Transform: AWS::Serverless-2016-10-31
-
-Globals:
-  Function:
-    Timeout: 30
-    MemorySize: 512
-    Environment:
-      Variables:
-        ENV: production
-
-Resources:
-  # Lambda Function
-  FastAPIFunction:
-    Type: AWS::Serverless::Function
-    Properties:
-      PackageType: Image
-      ImageConfig:
-        Command:
-          ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-      Events:
-        # API Gateway HTTP API (推奨)
-        HttpApiCatchAll:
-          Type: HttpApi
-          Properties:
-            Path: /{proxy+}
-            Method: ANY
-        HttpApiRoot:
-          Type: HttpApi
-          Properties:
-            Path: /
-            Method: ANY
-        # API Gateway REST API（従来型、カスタムドメイン等が必要な場合）
-        RestApiCatchAll:
-          Type: Api
-          Properties:
-            Path: /{proxy+}
-            Method: ANY
-        RestApiRoot:
-          Type: Api
-          Properties:
-            Path: /
-            Method: ANY
-    Metadata:
-      Dockerfile: deployment/lambda/Dockerfile.lambda
-      DockerContext: .
-      DockerTag: python3.12-v1
-
-  # Lambda関数のログ保持期間設定
-  FastAPIFunctionLogGroup:
-    Type: AWS::Logs::LogGroup
-    Properties:
-      LogGroupName: !Sub "/aws/lambda/${FastAPIFunction}"
-      RetentionInDays: 7
-
-Outputs:
-  # HTTP API エンドポイント（推奨）
-  HttpApiEndpoint:
-    Description: "HTTP API Gateway endpoint URL (推奨)"
-    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/"
-
-  # REST API エンドポイント
-  RestApiEndpoint:
-    Description: "REST API Gateway endpoint URL"
-    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/"
-
-  # Lambda関数名
-  FastAPIFunctionName:
-    Description: "Lambda Function Name"
-    Value: !Ref FastAPIFunction
-```
+詳細なSAM設定（HTTP API・REST API両対応、CloudWatch設定、IAMロール等）は [`deployment/lambda/template.yaml`](deployment/lambda/template.yaml) を参照してください。
 
 #### デプロイ手順
 
@@ -269,6 +193,10 @@ docker run -d -p 8000:8000 --env-file .env fastapi-app
 docker-compose up -d
 ```
 
+詳細なDocker設定は以下を参照：
+- [`deployment/onpremise/Dockerfile`](deployment/onpremise/Dockerfile) - 本番用マルチステージビルド
+- [`docker-compose.yml`](docker-compose.yml) - 開発環境（PostgreSQL・Redis・監視ツール含む）
+
 ### Kubernetes (オンプレミサー)
 
 ```yaml
@@ -306,8 +234,9 @@ spec:
 cp .env.example .env
 ```
 
-主要な環境変数:
+環境変数の詳細な説明と設定例は [`.env.example`](.env.example) を参照してください。
 
+主要な環境変数:
 - `ENV`: 実行環境 (development, staging, production)
 - `DEBUG`: デバッグモード (true/false)
 - `API_PREFIX`: API プレフィックス (/api/v1)
@@ -316,20 +245,7 @@ cp .env.example .env
 
 ### 環境別設定
 
-```python
-# app/core/config.py
-from pydantic_settings import BaseSettings
-
-class Settings(BaseSettings):
-    app_name: str = "FastAPI Template"
-    debug: bool = False
-    api_prefix: str = "/api/v1"
-
-    class Config:
-        env_file = ".env"
-
-settings = Settings()
-```
+設定クラスの詳細な実装は [`app/core/config.py`](app/core/config.py) を参照してください。環境検出、Lambda対応、ドキュメントURL制御等の機能が含まれています。
 
 ## API 仕様
 
@@ -376,18 +292,7 @@ Method: ANY        # すべてのHTTPメソッド
 
 ### API Gateway 設定例
 
-```python
-# app/main.py
-from fastapi import FastAPI
-
-app = FastAPI(
-    title="FastAPI Template",
-    description="Lambda + API Gateway対応FastAPI",
-    version="1.0.0",
-    # API Gateway使用時のパス設定
-    root_path="/Prod" if os.getenv("ENV") == "production" else ""
-)
-```
+FastAPIアプリケーションの詳細な設定（root_path、CORS、例外ハンドラー等）は [`app/main.py`](app/main.py) を参照してください。
 
 ## パフォーマンス考慮事項
 
@@ -420,13 +325,7 @@ app = FastAPI(
 
 ### ログ
 
-```python
-import logging
-
-# 構造化ログ
-logger = logging.getLogger(__name__)
-logger.info("API request", extra={"endpoint": "/api/v1/users", "method": "GET"})
-```
+ログ設定とロガーの使用例は [`app/main.py`](app/main.py) および [`app/services/business.py`](app/services/business.py) を参照してください。
 
 ### メトリクス
 
