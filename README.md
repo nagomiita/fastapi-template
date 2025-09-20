@@ -79,7 +79,10 @@ fastapi-template/
 ├── deployment/             # デプロイメント設定
 │   ├── lambda/            # AWS Lambda（Serverless）
 │   │   ├── Dockerfile.lambda # Lambda Web Adapter対応
-│   │   └── template.yaml  # SAM テンプレート（API Gateway含む）
+│   │   ├── template.yaml  # SAM テンプレート（API Gateway含む）
+│   │   ├── AWS-SETUP.md   # IAM設定手順書
+│   │   ├── iam-policy-deployment.json # デプロイ用IAMポリシー
+│   │   └── iam-trust-policy.json # Lambda実行用信頼ポリシー
 │   └── onpremise/         # オンプレミサー
 │       └── Dockerfile     # 本番用マルチステージビルド
 ├── .vscode/              # VSCode設定
@@ -153,6 +156,11 @@ pip install aws-sam-cli
 # または uvでインストール
 uv tool install aws-sam-cli
 ```
+
+**IAM権限設定:**
+- AWS IAMユーザー作成とポリシー設定が必要
+- 詳細な手順は [`deployment/lambda/AWS-SETUP.md`](deployment/lambda/AWS-SETUP.md) を参照
+- 必要なポリシー: [`deployment/lambda/iam-policy-deployment.json`](deployment/lambda/iam-policy-deployment.json)
 
 #### Dockerfile.lambda の設定
 

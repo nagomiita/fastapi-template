@@ -1,8 +1,41 @@
-# Lambda Web Adapter Dockerfile for FastAPI
-FROM public.ecr.aws/docker/library/python:3.12-slim
+# Multi-stage build for Lambda Web Adapter with uv
+FROM public.ecr.aws/docker/library/python:3.12-slim AS base
 
 # Copy Lambda Web Adapter
 COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:0.9.1 /lambda-adapter /opt/extensions/lambda-adapter
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Builder stage
+FROM base AS builder
+
+# Copy uv from official image
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
+
+# Set uv environment variables for production
+ENV UV_COMPILE_BYTECODE=1
+ENV UV_LINK_MODE=copy
+
+# Set working directory
+WORKDIR /var/task
+
+# Copy dependency files first (better caching)
+COPY uv.lock pyproject.toml README.md ./
+
+# Install dependencies only (no project)
+RUN uv sync --locked --no-install-project --no-dev --compile-bytecode
+
+# Copy application code
+COPY app/ ./app/
+
+# Install the project itself
+RUN uv sync --locked --no-dev --compile-bytecode
+
+# Production stage
+FROM base
 
 # Set environment variables
 ENV PORT=8000
@@ -12,22 +45,14 @@ ENV PYTHONUNBUFFERED=1
 # Set working directory
 WORKDIR /var/task
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install uv
-RUN pip install uv
-
-# Copy dependency files
-COPY pyproject.toml uv.lock ./
-
-# Install Python dependencies
-RUN uv pip install --system --no-deps --requirement uv.lock
+# Copy the virtual environment from builder
+COPY --from=builder /var/task/.venv /var/task/.venv
 
 # Copy application code
-COPY app/ ./app/
+COPY --from=builder /var/task/app ./app
+
+# Ensure virtual environment is in PATH
+ENV PATH="/var/task/.venv/bin:$PATH"
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \

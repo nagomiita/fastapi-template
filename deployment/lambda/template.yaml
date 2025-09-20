@@ -41,19 +41,6 @@ Resources:
             Path: /
             Method: ANY
 
-        # REST API (従来型) - 高機能、カスタマイズ性
-        RestApiCatchAll:
-          Type: Api
-          Properties:
-            Path: /{proxy+}
-            Method: ANY
-            RestApiId: !Ref FastAPIRestApi
-        RestApiRoot:
-          Type: Api
-          Properties:
-            Path: /
-            Method: ANY
-            RestApiId: !Ref FastAPIRestApi
 
       # IAM Role for Lambda
       Role: !GetAtt FastAPILambdaRole.Arn
@@ -63,37 +50,13 @@ Resources:
         Variables:
           ENV: !Ref Stage
           LOG_LEVEL: !If [IsProd, "INFO", "DEBUG"]
-          SECRET_KEY: !Ref SecretKey
+          SECRET_KEY: "fastapi-development-secret-key-change-in-production"
 
     Metadata:
       Dockerfile: deployment/lambda/Dockerfile.lambda
-      DockerContext: .
+      DockerContext: ../../
       DockerTag: !Sub 'python3.12-${Stage}'
 
-  # REST API Gateway (for advanced features)
-  FastAPIRestApi:
-    Type: AWS::Serverless::Api
-    Properties:
-      Name: !Sub 'fastapi-template-rest-${Stage}'
-      StageName: !Ref Stage
-      Description: 'FastAPI Template REST API'
-      Cors:
-        AllowMethods: "'DELETE,GET,HEAD,OPTIONS,PATCH,POST,PUT'"
-        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
-        AllowOrigin: "'*'"
-      # API Gateway logging
-      AccessLogSetting:
-        DestinationArn: !GetAtt ApiGatewayLogGroup.Arn
-        Format: >
-          {
-            "requestId": "$context.requestId",
-            "requestTime": "$context.requestTime",
-            "httpMethod": "$context.httpMethod",
-            "path": "$context.path",
-            "status": "$context.status",
-            "responseTime": "$context.responseTime",
-            "responseLength": "$context.responseLength"
-          }
 
   # IAM Role for Lambda
   FastAPILambdaRole:
@@ -128,23 +91,9 @@ Resources:
       LogGroupName: !Sub '/aws/lambda/fastapi-template-${Stage}'
       RetentionInDays: !If [IsProd, 30, 7]
 
-  ApiGatewayLogGroup:
-    Type: AWS::Logs::LogGroup
-    Properties:
-      LogGroupName: !Sub '/aws/apigateway/fastapi-template-${Stage}'
-      RetentionInDays: !If [IsProd, 30, 7]
 
-  # Secrets Manager for sensitive configuration
-  SecretKey:
-    Type: AWS::SecretsManager::Secret
-    Properties:
-      Name: !Sub 'fastapi-template-secret-key-${Stage}'
-      Description: 'Secret key for FastAPI JWT token signing'
-      GenerateSecretString:
-        SecretStringTemplate: '{}'
-        GenerateStringKey: 'secret_key'
-        PasswordLength: 64
-        ExcludeCharacters: '"@/\'
+  # Note: Using hardcoded secret for development
+  # In production, use AWS Secrets Manager or parameter store
 
   # CloudWatch Alarms
   LambdaErrorAlarm:
@@ -192,13 +141,6 @@ Outputs:
     Export:
       Name: !Sub "${AWS::StackName}-HttpApiEndpoint"
 
-  # REST API エンドポイント
-  RestApiEndpoint:
-    Description: "REST API Gateway endpoint URL (高機能、カスタマイズ性)"
-    Value: !Sub "https://${FastAPIRestApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}/"
-    Export:
-      Name: !Sub "${AWS::StackName}-RestApiEndpoint"
-
   # Lambda関数名
   FastAPIFunctionName:
     Description: "Lambda Function Name"
@@ -213,9 +155,3 @@ Outputs:
     Export:
       Name: !Sub "${AWS::StackName}-FunctionArn"
 
-  # Secret ARN
-  SecretKeyArn:
-    Description: "Secret Key ARN"
-    Value: !Ref SecretKey
-    Export:
-      Name: !Sub "${AWS::StackName}-SecretKeyArn"

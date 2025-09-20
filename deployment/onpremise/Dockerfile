@@ -1,20 +1,39 @@
-# Multi-stage Dockerfile for on-premise deployment
-FROM python:3.12-slim as builder
+# Multi-stage Dockerfile for on-premise deployment with uv
+FROM python:3.12-slim as base
 
-# Install uv
-RUN pip install uv
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && apt-get clean
+
+# Builder stage
+FROM base as builder
+
+# Copy uv from official image
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
+
+# Set uv environment variables for production
+ENV UV_COMPILE_BYTECODE=1
+ENV UV_LINK_MODE=copy
 
 # Set working directory
 WORKDIR /app
 
-# Copy dependency files
-COPY pyproject.toml uv.lock ./
+# Copy dependency files first (better caching)
+COPY uv.lock pyproject.toml README.md ./
 
-# Install dependencies
-RUN uv pip install --system --no-deps --requirement uv.lock
+# Install dependencies only (no project)
+RUN uv sync --locked --no-install-project --no-group dev --compile-bytecode
+
+# Copy application code
+COPY app/ ./app/
+
+# Install the project itself
+RUN uv sync --locked --no-group dev --compile-bytecode
 
 # Production stage
-FROM python:3.12-slim as production
+FROM base as production
 
 # Set environment variables
 ENV PYTHONPATH=/app
@@ -27,18 +46,14 @@ RUN groupadd -r appuser && useradd -r -g appuser appuser
 # Set working directory
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    curl \
-    && rm -rf /var/lib/apt/lists/* \
-    && apt-get clean
-
-# Copy Python dependencies from builder stage
-COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
-COPY --from=builder /usr/local/bin /usr/local/bin
+# Copy the virtual environment from builder
+COPY --from=builder /app/.venv /app/.venv
 
 # Copy application code
-COPY app/ ./app/
+COPY --from=builder /app/app ./app
+
+# Ensure virtual environment is in PATH
+ENV PATH="/app/.venv/bin:$PATH"
 
 # Change ownership to non-root user
 RUN chown -R appuser:appuser /app
