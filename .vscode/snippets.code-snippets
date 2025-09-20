@@ -1,0 +1,109 @@
+{
+  "FastAPI Router": {
+    "prefix": "fastapi-router",
+    "body": [
+      "\"\"\"${1:Module description}.\"\"\"",
+      "",
+      "from fastapi import APIRouter, HTTPException, status",
+      "",
+      "from app.models.schemas import StandardResponse",
+      "",
+      "router = APIRouter()",
+      "",
+      "",
+      "@router.${2:get}(\"/${3:endpoint}\", response_model=StandardResponse[${4:ResponseModel}])",
+      "async def ${5:function_name}() -> StandardResponse[${4:ResponseModel}]:",
+      "    \"\"\"${6:Function description}.",
+      "",
+      "    Returns:",
+      "        ${7:Return description}",
+      "    \"\"\"",
+      "    $0",
+      "    return StandardResponse(",
+      "        status=\"success\",",
+      "        data=${8:data},",
+      "        message=\"${9:Success message}\",",
+      "    )"
+    ],
+    "description": "FastAPI router template"
+  },
+  "Pydantic Model": {
+    "prefix": "pydantic-model",
+    "body": [
+      "class ${1:ModelName}(BaseModel):",
+      "    \"\"\"${2:Model description}.\"\"\"",
+      "",
+      "    ${3:field_name}: ${4:str} = Field(description=\"${5:Field description}\", examples=[\"${6:example}\"])",
+      "",
+      "    model_config = {",
+      "        \"json_schema_extra\": {",
+      "            \"examples\": [",
+      "                {",
+      "                    \"${3:field_name}\": \"${6:example}\"",
+      "                }",
+      "            ]",
+      "        }",
+      "    }$0"
+    ],
+    "description": "Pydantic model template"
+  },
+  "Test Function": {
+    "prefix": "test-function",
+    "body": [
+      "def test_${1:function_name}(${2:client: TestClient}):",
+      "    \"\"\"Test ${3:test description}.\"\"\"",
+      "    response = client.${4:get}(\"${5:endpoint}\")",
+      "    assert response.status_code == status.HTTP_${6:200}_OK",
+      "",
+      "    data = response.json()",
+      "    assert data[\"status\"] == \"success\"",
+      "    assert \"data\" in data",
+      "    assert \"timestamp\" in data$0"
+    ],
+    "description": "Test function template"
+  },
+  "Async Test Function": {
+    "prefix": "async-test-function",
+    "body": [
+      "async def test_${1:function_name}(${2:client: TestClient}):",
+      "    \"\"\"Test ${3:test description}.\"\"\"",
+      "    response = client.${4:get}(\"${5:endpoint}\")",
+      "    assert response.status_code == status.HTTP_${6:200}_OK",
+      "",
+      "    data = response.json()",
+      "    assert data[\"status\"] == \"success\"",
+      "    assert \"data\" in data",
+      "    assert \"timestamp\" in data$0"
+    ],
+    "description": "Async test function template"
+  },
+  "Logger Setup": {
+    "prefix": "logger-setup",
+    "body": [
+      "import logging",
+      "",
+      "logger = logging.getLogger(__name__)$0"
+    ],
+    "description": "Logger setup"
+  },
+  "Settings Class": {
+    "prefix": "settings-class",
+    "body": [
+      "class ${1:Settings}(BaseSettings):",
+      "    \"\"\"${2:Settings description}.\"\"\"",
+      "",
+      "    model_config = SettingsConfigDict(",
+      "        env_file=\".env\",",
+      "        env_file_encoding=\"utf-8\",",
+      "        case_sensitive=True,",
+      "        extra=\"ignore\",",
+      "    )",
+      "",
+      "    ${3:setting_name}: ${4:str} = Field(",
+      "        default=\"${5:default_value}\",",
+      "        description=\"${6:Setting description}\"",
+      "    )$0"
+    ],
+    "description": "Settings class template"
+  }
+}

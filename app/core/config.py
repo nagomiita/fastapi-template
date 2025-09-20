@@ -30,7 +30,9 @@ class Settings(BaseSettings):
     api_prefix: str = Field(default="/api/v1", description="API prefix")
     docs_url: str | None = Field(default="/docs", description="Swagger UI URL")
     redoc_url: str | None = Field(default="/redoc", description="ReDoc URL")
-    openapi_url: str | None = Field(default="/openapi.json", description="OpenAPI JSON URL")
+    openapi_url: str | None = Field(
+        default="/openapi.json", description="OpenAPI JSON URL"
+    )
 
     # Server settings
     host: str = Field(default="0.0.0.0", description="Server host")

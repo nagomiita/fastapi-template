@@ -97,7 +97,9 @@ def create_app() -> FastAPI:
                 "name": settings.app_name,
                 "version": settings.app_version,
                 "environment": settings.env,
-                "docs_url": f"{settings.root_path}/docs" if not settings.is_production else None,
+                "docs_url": f"{settings.root_path}/docs"
+                if not settings.is_production
+                else None,
             },
             message="FastAPI Template is running",
         )
@@ -160,8 +162,12 @@ def create_app() -> FastAPI:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content=ErrorResponse(
                 error="InternalServerError",
-                message="An unexpected error occurred" if settings.is_production else str(exc),
-                details=None if settings.is_production else {"exception_type": exc.__class__.__name__},
+                message="An unexpected error occurred"
+                if settings.is_production
+                else str(exc),
+                details=None
+                if settings.is_production
+                else {"exception_type": exc.__class__.__name__},
             ).model_dump(),
         )
 

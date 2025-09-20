@@ -1,0 +1,49 @@
+{
+  "recommendations": [
+    // Python関連
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "charliermarsh.ruff",
+    "ms-python.mypy-type-checker",
+
+    // テスト関連
+    "littlefoxteam.vscode-python-test-adapter",
+
+    // Docker関連
+    "ms-azuretools.vscode-docker",
+
+    // AWS関連
+    "amazonwebservices.aws-toolkit-vscode",
+
+    // YAML関連
+    "redhat.vscode-yaml",
+
+    // JSON関連
+    "ZainChen.json",
+
+    // Markdown関連
+    "yzhang.markdown-all-in-one",
+    "DavidAnson.vscode-markdownlint",
+
+    // フォーマッター
+    "esbenp.prettier-vscode",
+
+    // Git関連
+    "eamodio.gitlens",
+    "mhutchie.git-graph",
+
+    // その他便利ツール
+    "ms-vscode.vscode-json",
+    "streetsidesoftware.code-spell-checker",
+    "oderwat.indent-rainbow",
+    "PKief.material-icon-theme",
+    "bradlc.vscode-tailwindcss",
+    "ms-vscode-remote.remote-containers"
+  ],
+  "unwantedRecommendations": [
+    // 競合する可能性のあるツール
+    "ms-python.flake8",
+    "ms-python.pylint",
+    "ms-python.black-formatter"
+  ]
+}

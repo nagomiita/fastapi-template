@@ -82,6 +82,12 @@ fastapi-template/
 │   │   └── template.yaml  # SAM テンプレート（API Gateway含む）
 │   └── onpremise/         # オンプレミサー
 │       └── Dockerfile     # 本番用マルチステージビルド
+├── .vscode/              # VSCode設定
+│   ├── settings.json      # エディター・Python・ruff設定
+│   ├── launch.json        # デバッグ設定
+│   ├── tasks.json         # タスク設定
+│   ├── extensions.json    # 推奨拡張機能
+│   └── snippets.code-snippets # コードスニペット
 ├── pyproject.toml         # uv設定、依存関係、ツール設定
 ├── .python-version       # Pythonバージョン指定
 ├── ruff.toml             # フォーマット・リンター設定

@@ -13,7 +13,11 @@ fake_users_db: dict[int, dict[str, Any]] = {}
 next_user_id = 1
 
 
-@router.post("/users", response_model=StandardResponse[UserResponse], status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/users",
+    response_model=StandardResponse[UserResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_user(user: UserCreate) -> StandardResponse[UserResponse]:
     """Create a new user.
 
