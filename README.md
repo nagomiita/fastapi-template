@@ -15,7 +15,7 @@
 
 ## システム要件
 
-- Python 3.12+
+- Python 3.12+ (`.python-version`で指定)
 - uv (Python パッケージマネージャー)
 - Docker (オプション、本番環境推奨)
 - AWS CLI (Lambda デプロイ時)
@@ -35,11 +35,10 @@ powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 ### 2. プロジェクトの初期化
 
 ```bash
-# プロジェクトの作成
-uv init --python 3.12
-cd fastapi-template
+# プロジェクトの作成（.python-versionファイルでバージョン指定済み）
+uv sync
 
-# 依存関係のインストール
+# 依存関係のインストール（新規プロジェクトの場合）
 uv add fastapi uvicorn[standard] pydantic pydantic-settings
 uv add --dev pytest pytest-asyncio httpx ruff mypy
 ```
@@ -84,6 +83,7 @@ fastapi-template/
 │   └── onpremise/         # オンプレミサー
 │       └── Dockerfile     # 本番用マルチステージビルド
 ├── pyproject.toml         # uv設定、依存関係、ツール設定
+├── .python-version       # Pythonバージョン指定
 ├── ruff.toml             # フォーマット・リンター設定
 ├── docker-compose.yml     # 開発環境（DB・監視含む）
 ├── .env.example          # 環境変数テンプレート
