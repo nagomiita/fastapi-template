@@ -126,6 +126,7 @@ uv run mypy app/
 ```
 
 設定の詳細:
+
 - [`ruff.toml`](ruff.toml) - フォーマット・リンター設定
 - [`pyproject.toml`](pyproject.toml) - pytest・mypy・カバレッジ設定
 
@@ -140,8 +141,9 @@ uv run pytest --cov=app --cov-report=html
 ```
 
 テストの詳細は以下を参照：
+
 - [`tests/test_main.py`](tests/test_main.py) - アプリケーション全体のテスト
-- [`tests/test_api/test_users.py`](tests/test_api/test_users.py) - ユーザーAPIのテスト
+- [`tests/test_api/test_users.py`](tests/test_api/test_users.py) - ユーザー API のテスト
 - [`tests/conftest.py`](tests/conftest.py) - テスト設定とフィクスチャ
 
 ## デプロイメント
@@ -157,18 +159,19 @@ pip install aws-sam-cli
 uv tool install aws-sam-cli
 ```
 
-**IAM権限設定:**
-- AWS IAMユーザー作成とポリシー設定が必要
+**IAM 権限設定:**
+
+- AWS IAM ユーザー作成とポリシー設定が必要
 - 詳細な手順は [`deployment/lambda/AWS-SETUP.md`](deployment/lambda/AWS-SETUP.md) を参照
 - 必要なポリシー: [`deployment/lambda/iam-policy-deployment.json`](deployment/lambda/iam-policy-deployment.json)
 
 #### Dockerfile.lambda の設定
 
-Lambda Web Adapter対応のDockerfileは [`deployment/lambda/Dockerfile.lambda`](deployment/lambda/Dockerfile.lambda) を参照してください。
+Lambda Web Adapter 対応の Dockerfile は [`deployment/lambda/Dockerfile.lambda`](deployment/lambda/Dockerfile.lambda) を参照してください。
 
 #### SAM テンプレート (template.yaml)
 
-詳細なSAM設定（HTTP API・REST API両対応、CloudWatch設定、IAMロール等）は [`deployment/lambda/template.yaml`](deployment/lambda/template.yaml) を参照してください。
+詳細な SAM 設定（HTTP API・REST API 両対応、CloudWatch 設定、IAM ロール等）は [`deployment/lambda/template.yaml`](deployment/lambda/template.yaml) を参照してください。
 
 #### デプロイ手順
 
@@ -207,7 +210,8 @@ docker run -d -p 8000:8000 --env-file .env fastapi-app
 docker-compose up -d
 ```
 
-詳細なDocker設定は以下を参照：
+詳細な Docker 設定は以下を参照：
+
 - [`deployment/onpremise/Dockerfile`](deployment/onpremise/Dockerfile) - 本番用マルチステージビルド
 - [`docker-compose.yml`](docker-compose.yml) - 開発環境（PostgreSQL・Redis・監視ツール含む）
 
@@ -251,6 +255,7 @@ cp .env.example .env
 環境変数の詳細な説明と設定例は [`.env.example`](.env.example) を参照してください。
 
 主要な環境変数:
+
 - `ENV`: 実行環境 (development, staging, production)
 - `DEBUG`: デバッグモード (true/false)
 - `API_PREFIX`: API プレフィックス (/api/v1)
@@ -259,7 +264,7 @@ cp .env.example .env
 
 ### 環境別設定
 
-設定クラスの詳細な実装は [`app/core/config.py`](app/core/config.py) を参照してください。環境検出、Lambda対応、ドキュメントURL制御等の機能が含まれています。
+設定クラスの詳細な実装は [`app/core/config.py`](app/core/config.py) を参照してください。環境検出、Lambda 対応、ドキュメント URL 制御等の機能が含まれています。
 
 ## API 仕様
 
@@ -306,7 +311,7 @@ Method: ANY        # すべてのHTTPメソッド
 
 ### API Gateway 設定例
 
-FastAPIアプリケーションの詳細な設定（root_path、CORS、例外ハンドラー等）は [`app/main.py`](app/main.py) を参照してください。
+FastAPI アプリケーションの詳細な設定（root_path、CORS、例外ハンドラー等）は [`app/main.py`](app/main.py) を参照してください。
 
 ## パフォーマンス考慮事項
 
@@ -382,4 +387,3 @@ MIT License
 - [FastAPI 公式ドキュメント](https://fastapi.tiangolo.com/)
 - [uv 公式ドキュメント](https://docs.astral.sh/uv/)
 - [AWS Lambda コンテナイメージ](https://docs.aws.amazon.com/lambda/latest/dg/images-create.html)
-- [AWS Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter)

@@ -1,8 +1,8 @@
 """FastAPI application main module."""
 
 import logging
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,7 +11,6 @@ from fastapi.responses import JSONResponse
 from app.api.routes import health, users
 from app.core.config import settings
 from app.models.schemas import ErrorResponse, StandardResponse
-
 
 # Configure logging
 logging.basicConfig(
@@ -52,6 +51,7 @@ def create_app() -> FastAPI:
     # Get documentation URLs based on environment
     docs_config = settings.setup_docs_urls()
 
+    # Pass only valid documentation URL keyword arguments to FastAPI
     app = FastAPI(
         title=settings.app_name,
         description="FastAPI Template with Lambda Web Adapter support",
@@ -59,7 +59,9 @@ def create_app() -> FastAPI:
         debug=settings.debug,
         root_path=settings.root_path,
         lifespan=lifespan,
-        **docs_config,
+        docs_url=docs_config.get("docs_url"),
+        redoc_url=docs_config.get("redoc_url"),
+        openapi_url=docs_config.get("openapi_url"),
     )
 
     # Add CORS middleware
@@ -99,7 +101,7 @@ def create_app() -> FastAPI:
                 "environment": settings.env,
                 "docs_url": f"{settings.root_path}/docs"
                 if not settings.is_production
-                else None,
+                else "",
             },
             message="FastAPI Template is running",
         )
