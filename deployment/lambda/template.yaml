@@ -1,0 +1,221 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: 'FastAPI Template with Lambda Web Adapter'
+
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: 512
+    Environment:
+      Variables:
+        ENV: production
+        LOG_LEVEL: INFO
+
+Parameters:
+  Stage:
+    Type: String
+    Default: prod
+    Description: Deployment stage
+    AllowedValues: [dev, staging, prod]
+
+Resources:
+  # Lambda Function
+  FastAPIFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'fastapi-template-${Stage}'
+      Description: 'FastAPI Template with Lambda Web Adapter'
+      PackageType: Image
+      ImageConfig:
+        Command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+      Events:
+        # HTTP API (推奨) - 低レイテンシ、低コスト
+        HttpApiCatchAll:
+          Type: HttpApi
+          Properties:
+            Path: /{proxy+}
+            Method: ANY
+        HttpApiRoot:
+          Type: HttpApi
+          Properties:
+            Path: /
+            Method: ANY
+
+        # REST API (従来型) - 高機能、カスタマイズ性
+        RestApiCatchAll:
+          Type: Api
+          Properties:
+            Path: /{proxy+}
+            Method: ANY
+            RestApiId: !Ref FastAPIRestApi
+        RestApiRoot:
+          Type: Api
+          Properties:
+            Path: /
+            Method: ANY
+            RestApiId: !Ref FastAPIRestApi
+
+      # IAM Role for Lambda
+      Role: !GetAtt FastAPILambdaRole.Arn
+
+      # Environment Variables
+      Environment:
+        Variables:
+          ENV: !Ref Stage
+          LOG_LEVEL: !If [IsProd, "INFO", "DEBUG"]
+          SECRET_KEY: !Ref SecretKey
+
+    Metadata:
+      Dockerfile: deployment/lambda/Dockerfile.lambda
+      DockerContext: .
+      DockerTag: !Sub 'python3.12-${Stage}'
+
+  # REST API Gateway (for advanced features)
+  FastAPIRestApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub 'fastapi-template-rest-${Stage}'
+      StageName: !Ref Stage
+      Description: 'FastAPI Template REST API'
+      Cors:
+        AllowMethods: "'DELETE,GET,HEAD,OPTIONS,PATCH,POST,PUT'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+        AllowOrigin: "'*'"
+      # API Gateway logging
+      AccessLogSetting:
+        DestinationArn: !GetAtt ApiGatewayLogGroup.Arn
+        Format: >
+          {
+            "requestId": "$context.requestId",
+            "requestTime": "$context.requestTime",
+            "httpMethod": "$context.httpMethod",
+            "path": "$context.path",
+            "status": "$context.status",
+            "responseTime": "$context.responseTime",
+            "responseLength": "$context.responseLength"
+          }
+
+  # IAM Role for Lambda
+  FastAPILambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'fastapi-template-lambda-role-${Stage}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: LambdaExecutionPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/*'
+
+  # CloudWatch Log Groups
+  FastAPIFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/fastapi-template-${Stage}'
+      RetentionInDays: !If [IsProd, 30, 7]
+
+  ApiGatewayLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/apigateway/fastapi-template-${Stage}'
+      RetentionInDays: !If [IsProd, 30, 7]
+
+  # Secrets Manager for sensitive configuration
+  SecretKey:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub 'fastapi-template-secret-key-${Stage}'
+      Description: 'Secret key for FastAPI JWT token signing'
+      GenerateSecretString:
+        SecretStringTemplate: '{}'
+        GenerateStringKey: 'secret_key'
+        PasswordLength: 64
+        ExcludeCharacters: '"@/\'
+
+  # CloudWatch Alarms
+  LambdaErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: IsProd
+    Properties:
+      AlarmName: !Sub 'fastapi-template-lambda-errors-${Stage}'
+      AlarmDescription: 'Lambda function error rate'
+      MetricName: Errors
+      Namespace: AWS/Lambda
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref FastAPIFunction
+
+  LambdaDurationAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: IsProd
+    Properties:
+      AlarmName: !Sub 'fastapi-template-lambda-duration-${Stage}'
+      AlarmDescription: 'Lambda function duration'
+      MetricName: Duration
+      Namespace: AWS/Lambda
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 25000  # 25 seconds
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref FastAPIFunction
+
+Conditions:
+  IsProd: !Equals [!Ref Stage, 'prod']
+
+Outputs:
+  # HTTP API エンドポイント（推奨）
+  HttpApiEndpoint:
+    Description: "HTTP API Gateway endpoint URL (推奨: 低レイテンシ、低コスト)"
+    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/"
+    Export:
+      Name: !Sub "${AWS::StackName}-HttpApiEndpoint"
+
+  # REST API エンドポイント
+  RestApiEndpoint:
+    Description: "REST API Gateway endpoint URL (高機能、カスタマイズ性)"
+    Value: !Sub "https://${FastAPIRestApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}/"
+    Export:
+      Name: !Sub "${AWS::StackName}-RestApiEndpoint"
+
+  # Lambda関数名
+  FastAPIFunctionName:
+    Description: "Lambda Function Name"
+    Value: !Ref FastAPIFunction
+    Export:
+      Name: !Sub "${AWS::StackName}-FunctionName"
+
+  # Lambda関数ARN
+  FastAPIFunctionArn:
+    Description: "Lambda Function ARN"
+    Value: !GetAtt FastAPIFunction.Arn
+    Export:
+      Name: !Sub "${AWS::StackName}-FunctionArn"
+
+  # Secret ARN
+  SecretKeyArn:
+    Description: "Secret Key ARN"
+    Value: !Ref SecretKey
+    Export:
+      Name: !Sub "${AWS::StackName}-SecretKeyArn"

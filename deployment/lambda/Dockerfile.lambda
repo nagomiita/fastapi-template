@@ -1,0 +1,37 @@
+# Lambda Web Adapter Dockerfile for FastAPI
+FROM public.ecr.aws/docker/library/python:3.12-slim
+
+# Copy Lambda Web Adapter
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:0.9.1 /lambda-adapter /opt/extensions/lambda-adapter
+
+# Set environment variables
+ENV PORT=8000
+ENV PYTHONPATH=/var/task
+ENV PYTHONUNBUFFERED=1
+
+# Set working directory
+WORKDIR /var/task
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install uv
+RUN pip install uv
+
+# Copy dependency files
+COPY pyproject.toml uv.lock ./
+
+# Install Python dependencies
+RUN uv pip install --system --no-deps --requirement uv.lock
+
+# Copy application code
+COPY app/ ./app/
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:${PORT}/api/v1/health || exit 1
+
+# Command to run the application
+CMD exec uvicorn app.main:app --host 0.0.0.0 --port $PORT
